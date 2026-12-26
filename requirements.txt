@@ -1,0 +1,5 @@
+flask>=3.0
+scapy>=2.5
+# System dependency (not pip): Wireshark's `tshark` / `dumpcap`
+#   Debian/Ubuntu: sudo apt install tshark
+# The app uses tshark as the primary capture engine and falls back to scapy.

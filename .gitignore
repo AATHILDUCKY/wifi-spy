@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.Python
+
+# Captured network data - contains real traffic, credentials, cookies, tokens
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.pcap
+*.pcapng
+*.cap
+capture/
+captures/
+
+# Secrets and local config
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.crt
+secrets.json
+service.json
+deepinfra.key
+martllm.key
+
+# Logs / dumps
+*.log
+*.out
+*.tmp
+wifi-monitor-export.json
+
+# Archify working state and review receipts (keep candidate.json and final HTML)
+.archify/*/review-*/
+docs/archify/*.finalize.json
+docs/archify/*.finalize-summary.json
+docs/archify/*.delivery.json
+docs/archify/*.browser-check.json
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

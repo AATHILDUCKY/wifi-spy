@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "WiFi Monitor — LAN capture and real-time website dashboard",
+    "locale": "en",
+    "output": "docs/archify/wifi-monitor.architecture.html",
+    "quality_profile": "showcase"
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "lan", "type": "external", "label": "LAN devices", "sublabel": "Phones, laptops and gateway router", "detail": "Other devices on the local subnet whose internet traffic is redirected through this host." },
+    { "id": "netinfo", "type": "backend", "label": "netinfo.py", "sublabel": "Interface, subnet, gateway and MAC detection", "detail": "Detects the default interface, subnet, gateway IP/MAC and local interface IP addresses." },
+    { "id": "mitm", "type": "backend", "label": "mitm.py", "sublabel": "ARP redirector + IP forwarding", "detail": "Sends ARP replies to targets and gateway so IPv4 internet traffic flows through this host. Enables forwarding and an iptables FORWARD rule; restores real ARP mappings on stop." },
+    { "id": "tshark", "type": "backend", "label": "tshark_engine.py", "sublabel": "Streaming packet capture and field extraction", "detail": "Runs tshark on the interface, extracts HTTP, TLS SNI, DNS queries/answers, ARP and packet metadata, and skips kernel-forwarded duplicate frames and its own spoofed ARP." },
+    { "id": "sniffer", "type": "backend", "label": "sniffer.py", "sublabel": "Packet parsing, buffers and device discovery", "detail": "Shared parsing helpers, scapy fallback engine, 0.5s write buffering, ARP/ping discovery and local MAC/IP guards." },
+    { "id": "services", "type": "backend", "label": "services.py", "sublabel": "Domain to service/category classifier", "detail": "Collapses hostnames to readable base domains and classifies them into services and categories." },
+    { "id": "secrets", "type": "backend", "label": "secret_extract.py", "sublabel": "JWT, cookie, session and API key extraction", "detail": "Extracts logins, JWTs (decoded header/claims/expiry), cookies and Set-Cookie flags, sessions, API keys and tokens from cleartext HTTP requests and responses; findings are de-duplicated when saved." },
+    { "id": "db", "type": "database", "label": "SQLite store", "sublabel": "packets, dns_events, tls_events, http_events, devices", "detail": "WAL database with indexes and a short TTL read cache for dashboard aggregates and the live website feed." },
+    { "id": "app", "type": "backend", "label": "app.py", "sublabel": "Flask API + monitor orchestration", "detail": "Starts capture and discovery, auto-enables LAN full capture as root unless MITM=0, exposes /api/live, /api/mitm, /api/overview and other endpoints." },
+    { "id": "ui", "type": "frontend", "label": "Dashboard UI", "sublabel": "Live website bar, Live Websites tab, Overview", "detail": "Polls the API every 2 seconds and shows the last visited website at the top of every page plus currently active sites." }
+  ],
+  "connections": [
+    { "id": "lan_mitm", "from": "lan", "to": "mitm", "label": "Internet traffic redirected via ARP", "variant": "emphasis" },
+    { "id": "mitm_capture", "from": "mitm", "to": "tshark", "label": "Target frames on wlan0", "variant": "emphasis" },
+    { "id": "tshark_db", "from": "tshark", "to": "db", "label": "DNS / HTTP / TLS events", "variant": "emphasis" },
+    { "id": "tshark_secrets", "from": "tshark", "to": "secrets", "label": "Request/response headers + bodies" },
+    { "id": "sniffer_secrets", "from": "sniffer", "to": "secrets", "label": "Fallback HTTP parsing" },
+    { "id": "secrets_db", "from": "secrets", "to": "db", "label": "De-duplicated credential upserts", "variant": "emphasis" },
+    { "id": "tshark_sniffer", "from": "tshark", "to": "sniffer", "label": "Packets and device counters" },
+    { "id": "sniffer_db", "from": "sniffer", "to": "db", "label": "Batched packets and devices" },
+    { "id": "db_services", "from": "db", "to": "services", "label": "Classify hostnames" },
+    { "id": "db_app", "from": "db", "to": "app", "label": "Cached aggregates + live feed" },
+    { "id": "app_ui", "from": "app", "to": "ui", "label": "JSON API", "variant": "emphasis" },
+    { "id": "ui_app", "from": "ui", "to": "app", "label": "Poll every 2s", "variant": "dashed" },
+    { "id": "app_mitm", "from": "app", "to": "mitm", "label": "Enable / stop + restore ARP" },
+    { "id": "netinfo_mitm", "from": "netinfo", "to": "mitm", "label": "Gateway + interface MACs" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Real-time website view", "items": ["DNS, TLS SNI and HTTP hosts are merged into base domains with device and service labels.", "The top bar shows the latest visit; Overview lists sites active in the last 60 seconds."] },
+    { "dot": "emerald", "title": "Capture-only redirect", "items": ["No DNS answers are forged or modified; HTTPS payloads stay encrypted.", "Stopping restores real gateway ARP mappings and removes the temporary forwarding rule."] },
+    { "dot": "amber", "title": "Logins and secrets", "items": ["Findings are tagged CLEARTEXT with exposure and flags; HTTPS payloads are never inspected.", "Repeated captures of the same secret merge into one row with hits and first/last seen timestamps."] }
+  ]
+}
